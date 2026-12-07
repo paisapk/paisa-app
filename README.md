@@ -18,3 +18,8 @@ falls back to localStorage under `paisa.*`.
 The data format has a version (`v`, checked against `SCHEMA`). To change the format, raise `SCHEMA`
 and add `MIGRATE[newVersion] = d => { … }`. Before a migration runs at launch a restore point is
 kept, and data or backups written by a newer version are refused instead of being opened.
+
+## Credits
+
+- Icons: [Material Symbols](https://github.com/google/material-design-icons) by Google, Apache License 2.0.
+- Typeface: [Instrument Sans](https://github.com/Instrument/instrument-sans), SIL Open Font License 1.1.
