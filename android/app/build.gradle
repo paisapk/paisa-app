@@ -15,7 +15,7 @@ android {
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('VERSION_CODE') ?: '1') as int)
-        versionName(System.getenv('VERSION_NAME') ?: '1.0')
+        versionName(System.getenv('VERSION_NAME') ?: '0.1')
     }
 
     // The web app in /docs is packaged as the APK's assets, so there is one copy of the app.
