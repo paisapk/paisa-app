@@ -28,6 +28,8 @@ import android.widget.Toast;
 
 import java.io.ByteArrayInputStream;
 import java.io.File;
+import org.json.JSONObject;
+import org.json.JSONArray;
 import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -284,6 +286,56 @@ public class MainActivity extends Activity {
     // ---- what the page can call ----
 
     private class Bridge {
+        // ---- Material You: the system's wallpaper-based colours (Android 12 and later).
+        // Returns the five tonal palettes, and on Android 14+ the exact colour roles the
+        // system itself uses, as JSON. Older versions get null and the app uses its own palette.
+        @JavascriptInterface
+        public String dynamicColors() {
+            if (Build.VERSION.SDK_INT < 31) return null;
+            try {
+                JSONObject o = new JSONObject();
+                String[] pals = {"accent1", "accent2", "accent3", "neutral1", "neutral2"};
+                String[] keys = {"a1", "a2", "a3", "n1", "n2"};
+                int[] tones = {0, 10, 50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000};
+                for (int i = 0; i < pals.length; i++) {
+                    JSONArray a = new JSONArray();
+                    for (int t : tones) a.put(sysColor("system_" + pals[i] + "_" + t));
+                    o.put(keys[i], a);
+                }
+                if (Build.VERSION.SDK_INT >= 34) {
+                    String[] roles = {"primary", "on_primary", "primary_container", "on_primary_container",
+                        "secondary_container", "on_secondary_container", "tertiary", "tertiary_container",
+                        "on_tertiary_container", "error", "error_container", "on_error_container", "surface",
+                        "surface_container_low", "surface_container", "surface_container_high",
+                        "surface_container_highest", "on_surface", "on_surface_variant", "outline", "outline_variant"};
+                    for (String mode : new String[] {"light", "dark"}) {
+                        JSONObject r = new JSONObject();
+                        for (String n : roles) {
+                            String v = sysColor("system_" + n + "_" + mode);
+                            if (v != null) r.put(camel(n), v);
+                        }
+                        o.put(mode, r);
+                    }
+                }
+                return o.toString();
+            } catch (Exception e) {
+                return null;
+            }
+        }
+
+        private String sysColor(String name) {
+            int id = getResources().getIdentifier(name, "color", "android");
+            if (id == 0) return null;
+            return String.format("#%06x", getResources().getColor(id, getTheme()) & 0xffffff);
+        }
+
+        private String camel(String n) {
+            StringBuilder b = new StringBuilder();
+            boolean up = false;
+            for (char c : n.toCharArray()) { if (c == '_') up = true; else { b.append(up ? Character.toUpperCase(c) : c); up = false; } }
+            return b.toString();
+        }
+
         // ---- data store: one JSON file per key in the app's private storage.
         // Writes go to a temporary file first and are renamed over the old one,
         // so a crash or a full disk never leaves a half-written file behind.

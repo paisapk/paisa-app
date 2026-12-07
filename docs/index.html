@@ -233,6 +233,17 @@ select.inp{appearance:auto}
 [data-style="slate"] .card,[data-style="amoled"] .card{border:1px solid var(--line);border-radius:12px;box-shadow:none}
 [data-style="slate"] .card h2,[data-style="amoled"] .card h2{text-transform:none;letter-spacing:0;font-size:14px;color:var(--ink);font-weight:650}
 [data-style="slate"] .lbl,[data-style="amoled"] .lbl{text-transform:none;letter-spacing:0;font-size:13px;font-weight:600}
+/* Material You: colour roles from the Material 3 scheme (set in applyTheme) */
+[data-style="material"] .btn{color:var(--on-acc);border-radius:999px}
+[data-style="material"] .btn.ghost{background:none;color:var(--acc);border:1px solid var(--m-outline)}
+[data-style="material"] .btn.danger{background:var(--bad-soft);color:var(--m-on-bad-soft)}
+[data-style="material"] .seg{background:none;border-color:var(--m-outline);border-radius:999px}
+[data-style="material"] .seg button{border-radius:999px}
+[data-style="material"] .seg button.on{background:var(--m-sec-soft);color:var(--m-on-sec-soft)}
+[data-style="material"] .tag.s,[data-style="material"] .icons button.on{color:var(--m-on-acc-soft)}
+[data-style="material"] nav.tabs{border-top:0}
+[data-style="material"] nav.tabs .add{background:var(--acc-soft);color:var(--m-on-acc-soft);border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.2),0 4px 8px rgba(0,0,0,.12)}
+[data-style="material"] .monthnav{background:var(--m-high);border:0}
 [data-style="slate"] .big,[data-style="amoled"] .big{font-weight:680;letter-spacing:-.03em}
 [data-style="slate"] .meter,[data-style="amoled"] .meter{height:6px}
 [data-style="slate"] .dot,[data-style="amoled"] .dot{border-radius:10px}
@@ -989,8 +1000,8 @@ function renderSettings(){
   h+=`<div class="card list"><h2>Expense categories</h2>${cl('expense')}<button class="btn ghost" data-act="catedit" data-id="" data-t="expense">Add expense category</button></div>`;
   h+=`<div class="card list"><h2>Income categories</h2>${cl('income')}<button class="btn ghost" data-act="catedit" data-id="" data-t="income">Add income category</button></div>`;
   h+=`<div class="card list"><h2>Vehicles</h2>${vehs().map(v=>`<button class="li" data-act="vehset" data-id="${v.id}"><span class="grow"><b>${esc(v.name)}</b><span>${vehLog(v.id).length} entries</span></span><span class="chev">›</span></button>`).join('')||'<div class="sub">Add your car or bike to tag fuel and repairs with it and see what each costs. The report is under Reports, in Tools.</div>'}<button class="btn ghost" data-act="vehset" data-id="">Add vehicle</button></div>`;
-  const sty=S.settings.style||'classic';
-  h+=`<div class="card"><h2>Appearance</h2><div class="seg">${[['classic','Classic'],['slate','Slate'],['amoled','AMOLED']].map(([k,l])=>`<button data-act="style" data-id="${k}" class="${sty===k?'on':''}">${l}</button>`).join('')}</div><div class="sub" style="margin:8px 2px">${{classic:'The original green look.',slate:'Flatter and quieter, with a navy accent.',amoled:'True black and almost no colour. Always dark.'}[sty]}</div>${sty==='amoled'?'':`<div class="seg">${['auto','light','dark'].map(t=>`<button data-act="theme" data-id="${t}" class="${(S.settings.theme||'auto')===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`}</div>`;
+  const sty=S.settings.style||'material';
+  h+=`<div class="card"><h2>Appearance</h2><div class="seg">${[['material','Material You'],['classic','Classic'],['slate','Slate'],['amoled','AMOLED']].map(([k,l])=>`<button data-act="style" data-id="${k}" class="${sty===k?'on':''}">${l}</button>`).join('')}</div><div class="sub" style="margin:8px 2px">${{material:m3Source().wall?'Colours from your wallpaper. They change when your wallpaper does.':'Paisa green in the Material style. On Android 12 and later it takes its colours from your wallpaper.',classic:'The original green look.',slate:'Flatter and quieter, with a navy accent.',amoled:'True black and almost no colour. Always dark.'}[sty]}</div>${sty==='amoled'?'':`<div class="seg">${['auto','light','dark'].map(t=>`<button data-act="theme" data-id="${t}" class="${(S.settings.theme||'auto')===t?'on':''}">${t[0].toUpperCase()+t.slice(1)}</button>`).join('')}</div>`}</div>`;
   h+=`<div class="card"><h2>Large entries</h2><div class="sub">Entries of this amount or more are highlighted in lists.</div><div class="field"><input id="bigAt" inputmode="numeric" value="${bigAt()}"></div></div>`;
   h+=`<div class="card"><h2>Small spends</h2><div class="sub">Entries under this amount are counted as small spends in Reports.</div><div class="field"><input id="smallAt" inputmode="numeric" value="${smallAt()}"></div></div>`;
   h+=`<div class="card"><h2>PIN lock</h2><div class="sub">${S.settings.pin?'A 4-digit PIN is asked when the app opens.':'Ask for a 4-digit PIN when the app opens.'} It keeps casual eyes out. It does not encrypt your data.</div><button class="btn ghost" data-act="pin">${S.settings.pin?'Remove PIN':'Set PIN'}</button>${S.settings.pin&&has('canBiometric')&&BR().canBiometric()?`<button class="sw ${S.settings.bio?'on':''}" data-act="bio"><span class="grow"><b>Unlock with fingerprint</b><span>The PIN stays as the fallback.</span></span><span class="tog"></span></button>`:''}</div>`;
@@ -1009,13 +1020,44 @@ function render(kind){
   renderTabs();
   if(keep){const q=$('#q');q.focus();q.setSelectionRange(q.value.length,q.value.length)}
 }
-function applyTheme(){const st=S.settings.style||'classic';const t=S.settings.theme||'auto';
+/* ---------- Material You ----------
+   Colour roles in the Material 3 scheme, from the phone's wallpaper when Android offers it
+   (Android 12+), otherwise from Paisa's own green. Palettes hold tones 100,99,95,90,80…10,0. */
+const M3_TONES=[100,99,95,90,80,70,60,50,40,30,20,10,0];
+const M3_PAISA={"a1":["#ffffff","#f4fff6","#beffdd","#a9f2cd","#8dd5b2","#72b997","#589e7e","#3d8465","#206a4d","#005138","#003825","#002114","#000000"],"a2":["#ffffff","#f4fff6","#ddf7e7","#cfe9d9","#b4ccbd","#99b1a2","#7e9688","#657c6f","#4d6357","#364b40","#1f352a","#0a1f16","#000000"],"a3":["#ffffff","#fafdff","#dff4ff","#c1e9fb","#a5ccde","#8ab1c2","#7096a7","#567c8d","#3d6373","#244c5b","#073543","#001f29","#000000"],"n1":["#ffffff","#f8fef8","#edf2ec","#dee4de","#c2c8c2","#a7ada7","#8c928d","#727974","#5a605b","#424844","#2c322e","#171d19","#000000"],"n2":["#ffffff","#f5fff7","#eaf3eb","#dbe5dd","#bfc9c1","#a4ada6","#8a938c","#707973","#57605b","#404943","#2a322d","#151d19","#000000"]};
+function m3Source(){try{if(window.AndroidBridge&&AndroidBridge.dynamicColors){const d=JSON.parse(AndroidBridge.dynamicColors()||'null');if(d&&d.a1&&d.a1.length===13&&d.a1.every(Boolean))return {d,wall:true}}}catch(e){}return {d:M3_PAISA,wall:false}}
+function m3Tone(pal,t){// palettes are listed from tone 100 down to 0; tones in between are mixed
+  const hx=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+  for(let i=0;i<M3_TONES.length-1;i++){const a=M3_TONES[i],b=M3_TONES[i+1];if(t<=a&&t>=b){const f=a===b?0:(a-t)/(a-b),x=hx(pal[i]),y=hx(pal[i+1]);return '#'+x.map((v,k)=>Math.round(v+(y[k]-v)*f).toString(16).padStart(2,'0')).join('')}}
+  return pal[0]}
+function m3Scheme(src,dark){const p=src.d,T=(k,l,d)=>m3Tone(p[k],dark?d:l);
+  const r={primary:T('a1',40,80),onPrimary:T('a1',100,20),primaryContainer:T('a1',90,30),onPrimaryContainer:T('a1',30,90),
+    secondaryContainer:T('a2',90,30),onSecondaryContainer:T('a2',30,90),tertiary:T('a3',40,80),tertiaryContainer:T('a3',90,30),onTertiaryContainer:T('a3',30,90),
+    error:dark?'#ffb4ab':'#ba1a1a',errorContainer:dark?'#93000a':'#ffdad6',onErrorContainer:dark?'#ffdad6':'#93000a',
+    surface:T('n1',98,6),surfaceContainerLow:T('n1',96,10),surfaceContainer:T('n1',94,12),surfaceContainerHigh:T('n1',92,17),surfaceContainerHighest:T('n1',90,22),
+    onSurface:T('n1',10,90),onSurfaceVariant:T('n2',30,80),outline:T('n2',50,60),outlineVariant:T('n2',80,30)};
+  // Android 14 and later hands over its exact roles; use those where present.
+  const exact=p[dark?'dark':'light'];if(exact)for(const k in exact)if(exact[k])r[k]=exact[k];
+  return r}
+const M3_VARS=['--bg','--card','--ink','--mute','--line','--acc','--acc-soft','--on-acc','--bad','--bad-soft','--big','--big-soft','--shadow','--m-on-acc-soft','--m-sec-soft','--m-on-sec-soft','--m-high','--m-highest','--m-outline','--m-on-bad-soft','--m-on-big-soft'];
+function m3Apply(dark){const r=m3Scheme(m3Source(),dark),st=document.documentElement.style;
+  const v={'--bg':r.surface,'--card':r.surfaceContainer,'--ink':r.onSurface,'--mute':r.onSurfaceVariant,'--line':r.outlineVariant,
+    '--acc':r.primary,'--acc-soft':r.primaryContainer,'--on-acc':r.onPrimary,'--bad':r.error,'--bad-soft':r.errorContainer,
+    '--big':r.tertiary,'--big-soft':r.tertiaryContainer,'--shadow':'none',
+    '--m-on-acc-soft':r.onPrimaryContainer,'--m-sec-soft':r.secondaryContainer,'--m-on-sec-soft':r.onSecondaryContainer,
+    '--m-high':r.surfaceContainerHigh,'--m-highest':r.surfaceContainerHighest,'--m-outline':r.outline,'--m-on-bad-soft':r.onErrorContainer,'--m-on-big-soft':r.onTertiaryContainer};
+  for(const k in v)st.setProperty(k,v[k]);return r}
+function m3Clear(){const st=document.documentElement.style;for(const k of M3_VARS)st.removeProperty(k)}
+function applyTheme(){const st=S.settings.style||'material';const t=S.settings.theme||'auto';
   const dark=st==='amoled'||t==='dark'||(t==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches);
   const r=document.documentElement;r.dataset.theme=dark?'dark':'light';r.dataset.style=st;
+  if(st==='material')m3Apply(dark);else m3Clear();
   const cs=getComputedStyle(r);const bg=cs.getPropertyValue('--bg').trim(),card=cs.getPropertyValue('--card').trim();
   const bar=st==='classic'&&!dark?'#166548':bg;
   document.querySelector('meta[name=theme-color]').content=bar;
   try{if(window.AndroidBridge&&AndroidBridge.setBars)AndroidBridge.setBars(bar,card,!dark&&st!=='classic',!dark)}catch(e){}}
+// Wallpaper colours can change while the app is in the background.
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(S.settings.style||'material')==='material')applyTheme()});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',applyTheme);
 
 /* ---------- sheets ---------- */
