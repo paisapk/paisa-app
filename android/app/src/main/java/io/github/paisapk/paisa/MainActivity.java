@@ -73,6 +73,9 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
         setContentView(web);
+        // Android 12+ stretches the whole view when a scroll hits the end, which drags the
+        // bottom bar along with it. The page handles its own scrolling, so turn that off.
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
 
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
