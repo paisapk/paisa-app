@@ -7,9 +7,9 @@
         android:icon="@drawable/ic_shortcut_minus"
         android:shortcutShortLabel="@string/shortcut_expense">
         <intent
-            android:action="app.paisa.tracker.ADD_EXPENSE"
-            android:targetPackage="app.paisa.next"
-            android:targetClass="app.paisa.tracker.MainActivity" />
+            android:action="io.github.paisapk.paisa.ADD_EXPENSE"
+            android:targetPackage="io.github.paisapk.paisa"
+            android:targetClass="io.github.paisapk.paisa.MainActivity" />
     </shortcut>
     <shortcut
         android:shortcutId="add_income"
@@ -17,8 +17,8 @@
         android:icon="@drawable/ic_shortcut_plus"
         android:shortcutShortLabel="@string/shortcut_income">
         <intent
-            android:action="app.paisa.tracker.ADD_INCOME"
-            android:targetPackage="app.paisa.next"
-            android:targetClass="app.paisa.tracker.MainActivity" />
+            android:action="io.github.paisapk.paisa.ADD_INCOME"
+            android:targetPackage="io.github.paisapk.paisa"
+            android:targetClass="io.github.paisapk.paisa.MainActivity" />
     </shortcut>
 </shortcuts>

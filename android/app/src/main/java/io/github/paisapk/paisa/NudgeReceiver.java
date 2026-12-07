@@ -1,4 +1,4 @@
-package app.paisa.tracker;
+package io.github.paisapk.paisa;
 
 import android.app.AlarmManager;
 import android.app.Notification;
@@ -22,7 +22,7 @@ import java.util.Locale;
  * because Android forgets alarms when the phone reboots.
  */
 public class NudgeReceiver extends BroadcastReceiver {
-    private static final String ACTION_NUDGE = "app.paisa.tracker.NUDGE";
+    private static final String ACTION_NUDGE = "io.github.paisapk.paisa.NUDGE";
     private static final String CHANNEL = "reminders";
 
     @Override

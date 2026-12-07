@@ -1,4 +1,4 @@
-package app.paisa.tracker;
+package io.github.paisapk.paisa;
 
 import android.app.Activity;
 import android.content.Context;
@@ -48,8 +48,8 @@ import java.util.List;
  */
 public class MainActivity extends Activity {
     static final String PREFS = "paisa";
-    static final String ACTION_ADD_EXPENSE = "app.paisa.tracker.ADD_EXPENSE";
-    static final String ACTION_ADD_INCOME = "app.paisa.tracker.ADD_INCOME";
+    static final String ACTION_ADD_EXPENSE = "io.github.paisapk.paisa.ADD_EXPENSE";
+    static final String ACTION_ADD_INCOME = "io.github.paisapk.paisa.ADD_INCOME";
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final String START = "https://" + HOST + "/index.html";

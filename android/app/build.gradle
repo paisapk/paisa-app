@@ -5,13 +5,13 @@ plugins {
 def keystorePath = System.getenv('PAISA_KEYSTORE_FILE')
 
 android {
-    namespace 'app.paisa.tracker'
+    namespace 'io.github.paisapk.paisa'
     compileSdk 34
 
     defaultConfig {
         // A separate app from the personal Paisa: its own install, its own data.
-        // Final ID to be settled before the first Play Store upload; it can never change after.
-        applicationId 'app.paisa.next'
+        // This ID is permanent: changing it later makes a different app.
+        applicationId 'io.github.paisapk.paisa'
         minSdk 24
         targetSdk 34
         versionCode((System.getenv('VERSION_CODE') ?: '1') as int)

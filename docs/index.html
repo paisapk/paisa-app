@@ -326,7 +326,7 @@ function fresh(){return {v:2,accounts:[],categories:[...DEF_EXP.map(n=>({id:uid(
 /* Where data lives. In the Android app it is a file in the app's private storage, written
    safely by the native side; in a browser it falls back to localStorage. Keys are short
    names: 'data' for everything, 'snap-…' for restore points. */
-const STORE=(()=>{const ab=window.AndroidBridge;const nat=!!(ab&&typeof ab.storeRead==='function');const P='paisa.next.';
+const STORE=(()=>{const ab=window.AndroidBridge;const nat=!!(ab&&typeof ab.storeRead==='function');const P='paisa.';
   return {native:nat,
     get(k){try{return nat?ab.storeRead(k):localStorage.getItem(P+k)}catch(e){return null}},
     set(k,v){try{if(nat)return !!ab.storeWrite(k,v);localStorage.setItem(P+k,v);return true}catch(e){return false}},

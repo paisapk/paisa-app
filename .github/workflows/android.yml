@@ -46,7 +46,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/release/app-release.apk paisa-next.apk
-          gh release create "v0.1.${{ github.run_number }}" paisa-next.apk \
-            --title "Paisa Next 0.1.${{ github.run_number }}" \
-            --notes "Test build. Installs next to Paisa as a separate app with its own data."
+          cp android/app/build/outputs/apk/release/app-release.apk paisa.apk
+          gh release create "v0.1.${{ github.run_number }}" paisa.apk \
+            --title "Paisa 0.1.${{ github.run_number }}" \
+            --notes "Download paisa.apk on your phone and open it to install or update."
