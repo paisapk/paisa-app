@@ -401,7 +401,8 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() {
                 @Override
                 public void run() {
-                    int c = HapticFeedbackConstants.CLOCK_TICK;
+                    // A clear tap for choices; CLOCK_TICK was too faint to notice on most phones.
+                    int c = HapticFeedbackConstants.VIRTUAL_KEY;
                     if ("confirm".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
                     else if ("reject".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
                     web.performHapticFeedback(c);
