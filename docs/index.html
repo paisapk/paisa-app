@@ -244,6 +244,47 @@ select.inp{appearance:auto}
 [data-style="material"] nav.tabs{border-top:0}
 [data-style="material"] nav.tabs .add{background:var(--acc-soft);color:var(--m-on-acc-soft);border-radius:16px;box-shadow:0 1px 3px rgba(0,0,0,.2),0 4px 8px rgba(0,0,0,.12)}
 [data-style="material"] .monthnav{background:var(--m-high);border:0}
+/* Material 3 components */
+[data-style="material"] body{font-family:Roboto,system-ui,sans-serif}
+[data-style="material"] header.top h1{font-size:22px;font-weight:400;letter-spacing:0}
+[data-style="material"] .card{border-radius:16px}
+[data-style="material"] .card h2{font-size:14px;font-weight:500;color:var(--ink);text-transform:none;letter-spacing:.1px}
+[data-style="material"] .big{font-size:32px;font-weight:500;letter-spacing:-.01em}
+/* navigation bar: 80dp, a pill behind the active icon, + as a floating button above it */
+[data-style="material"] #app{padding-bottom:calc(168px + env(safe-area-inset-bottom))}
+[data-style="material"] nav.tabs{padding:12px 4px calc(16px + env(safe-area-inset-bottom))}
+[data-style="material"] nav.tabs button{gap:4px;font-size:12px;font-weight:500;letter-spacing:.5px;color:var(--mute);padding:0}
+[data-style="material"] nav.tabs button svg{width:64px;height:32px;padding:4px 20px;border-radius:16px;transition:background .2s}
+[data-style="material"] nav.tabs button.on{color:var(--ink);font-weight:700}
+[data-style="material"] nav.tabs button.on svg{background:var(--m-sec-soft);color:var(--m-on-sec-soft)}
+[data-style="material"] nav.tabs .add{position:fixed;right:max(16px,calc(50vw - 264px));bottom:calc(96px + env(safe-area-inset-bottom));width:56px;height:56px;margin:0;font-size:26px;z-index:11}
+/* bottom sheets: tonal surface, 28dp corners, drag handle */
+[data-style="material"] .sheetwrap{background:rgba(0,0,0,.32)}
+[data-style="material"] .sheet{background:var(--card);border-radius:28px 28px 0 0;padding-top:22px;position:relative}
+[data-style="material"] .sheet::before{content:"";position:absolute;top:8px;left:50%;width:32px;height:4px;margin-left:-16px;border-radius:2px;background:var(--mute);opacity:.4}
+[data-style="material"] .sheet .hd h3{font-size:22px;font-weight:400}
+[data-style="material"] .savebar{background:var(--card)}
+/* outlined text fields */
+[data-style="material"] .field input,[data-style="material"] .field select,[data-style="material"] .inp{background:none;border-color:var(--m-outline);border-radius:4px}
+[data-style="material"] .inp:focus,[data-style="material"] .field input:focus{border-color:var(--acc);box-shadow:inset 0 0 0 1px var(--acc)}
+/* filter chips */
+[data-style="material"] .opt{border-radius:8px;background:none;border-color:var(--m-outline);color:var(--mute);font-weight:500;padding:6px 12px}
+[data-style="material"] .opt.on{background:var(--m-sec-soft);border-color:transparent;color:var(--m-on-sec-soft);font-weight:500}
+[data-style="material"] .opt.on::before{content:"✓ "}
+/* switches: 52×32 track, thumb grows when on */
+[data-style="material"] .tog{width:52px;height:32px;background:var(--m-highest);box-shadow:inset 0 0 0 2px var(--m-outline)}
+[data-style="material"] .tog::after{top:8px;left:8px;width:16px;height:16px;background:var(--m-outline)}
+[data-style="material"] .sw.on .tog{background:var(--acc);box-shadow:none}
+[data-style="material"] .sw.on .tog::after{top:4px;left:24px;width:24px;height:24px;background:var(--on-acc)}
+/* snackbar */
+[data-style="material"] .toast{left:16px;right:16px;transform:none;max-width:528px;margin:0 auto;border-radius:4px;text-align:left;padding:14px 16px;bottom:calc(96px + env(safe-area-inset-bottom))}
+[data-style="material"] .toast button{color:var(--acc-soft);text-decoration:none;font-weight:500}
+[data-style="material"] .pick button{border-radius:8px;border-color:var(--m-outline);background:none;font-weight:500}
+[data-style="material"] .pick button.on{background:var(--m-sec-soft);border-color:transparent;color:var(--m-on-sec-soft);font-weight:500}
+[data-style="material"] .ctile.on{background:var(--m-sec-soft);border-color:transparent}
+[data-style="material"] .lbl{text-transform:none;letter-spacing:.1px;font-size:14px;font-weight:500}
+/* pressed state layer */
+[data-style="material"] :is(button,.entry,.kv.tap):active{background-image:linear-gradient(color-mix(in srgb,var(--ink) 10%,transparent),color-mix(in srgb,var(--ink) 10%,transparent))}
 [data-style="slate"] .big,[data-style="amoled"] .big{font-weight:680;letter-spacing:-.03em}
 [data-style="slate"] .meter,[data-style="amoled"] .meter{height:6px}
 [data-style="slate"] .dot,[data-style="amoled"] .dot{border-radius:10px}
