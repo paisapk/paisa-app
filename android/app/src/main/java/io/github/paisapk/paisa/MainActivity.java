@@ -14,6 +14,15 @@ import android.os.CancellationSignal;
 import android.provider.DocumentsContract;
 import android.util.Base64;
 import android.view.View;
+import android.window.OnBackInvokedDispatcher;
+import android.window.OnBackInvokedCallback;
+import android.window.OnBackAnimationCallback;
+import android.window.BackEvent;
+import android.widget.FrameLayout;
+import android.view.HapticFeedbackConstants;
+import android.view.WindowInsetsController;
+import android.view.WindowInsets;
+import android.graphics.Insets;
 import android.view.Window;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
@@ -72,7 +81,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         web = new WebView(this);
-        setContentView(web);
+        root = new FrameLayout(this);
+        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT));
+        setContentView(root);
+        setupEdgeToEdge();
+        setupBack();
         // Android 12+ stretches the whole view when a scroll hits the end, which drags the
         // bottom bar along with it. The page handles its own scrolling, so turn that off.
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
@@ -117,6 +131,7 @@ public class MainActivity extends Activity {
             @Override
             public void onPageFinished(WebView view, String url) {
                 pageReady = true;
+                pushInsets();
             }
         });
 
@@ -288,7 +303,112 @@ public class MainActivity extends Activity {
 
     // ---- what the page can call ----
 
+    private FrameLayout root;
+    private int insetTop, insetBottom, insetLeft, insetRight;
+
+    /**
+     * Android 11+: draw under the status and navigation bars, Material style. The page is told how
+     * big the bars are (as --sat/--sab/--sal/--sar in CSS pixels) and pads itself; the keyboard
+     * shrinks the frame instead, since edge-to-edge windows are no longer resized for it.
+     */
+    private void setupEdgeToEdge() {
+        if (Build.VERSION.SDK_INT < 30) return;
+        Window w = getWindow();
+        w.setDecorFitsSystemWindows(false);
+        w.setStatusBarColor(Color.TRANSPARENT);
+        w.setNavigationBarColor(Color.TRANSPARENT);
+        w.setStatusBarContrastEnforced(false);
+        w.setNavigationBarContrastEnforced(false);
+        root.setOnApplyWindowInsetsListener(new View.OnApplyWindowInsetsListener() {
+            @Override
+            public WindowInsets onApplyWindowInsets(View v, WindowInsets in) {
+                Insets bars = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                int ime = in.getInsets(WindowInsets.Type.ime()).bottom;
+                root.setPadding(0, 0, 0, ime > bars.bottom ? ime : 0);
+                insetTop = bars.top;
+                insetBottom = ime > bars.bottom ? 0 : bars.bottom;
+                insetLeft = bars.left;
+                insetRight = bars.right;
+                pushInsets();
+                return WindowInsets.CONSUMED;
+            }
+        });
+    }
+
+    private void pushInsets() {
+        if (web == null || Build.VERSION.SDK_INT < 30) return;
+        float d = getResources().getDisplayMetrics().density;
+        final String js = "(function(s){s.setProperty('--sat','" + Math.round(insetTop / d) + "px');"
+                + "s.setProperty('--sab','" + Math.round(insetBottom / d) + "px');"
+                + "s.setProperty('--sal','" + Math.round(insetLeft / d) + "px');"
+                + "s.setProperty('--sar','" + Math.round(insetRight / d) + "px')})(document.documentElement.style)";
+        web.post(new Runnable() {
+            @Override
+            public void run() { web.evaluateJavascript(js, null); }
+        });
+    }
+
+    // ---- back: Android 13+ uses the predictive back gesture. While the page has something to
+    // close (a sheet, the lock screen, another tab), a callback takes back; otherwise the system
+    // shows the back-to-home animation and leaves the app. On Android 14+ the gesture's progress
+    // is passed to the page, so an open sheet follows the finger.
+    private Object backCallback;
+    private boolean backRegistered;
+
+    private void setupBack() {
+        if (Build.VERSION.SDK_INT >= 34) {
+            backCallback = new OnBackAnimationCallback() {
+                @Override public void onBackStarted(BackEvent e) { js("window.paisaBackStart&&paisaBackStart()"); }
+                @Override public void onBackProgressed(BackEvent e) { js("window.paisaBackProgress&&paisaBackProgress(" + e.getProgress() + ")"); }
+                @Override public void onBackCancelled() { js("window.paisaBackCancel&&paisaBackCancel()"); }
+                @Override public void onBackInvoked() { js("window.paisaBack&&paisaBack()"); }
+            };
+        } else if (Build.VERSION.SDK_INT >= 33) {
+            backCallback = new OnBackInvokedCallback() {
+                @Override public void onBackInvoked() { js("window.paisaBack&&paisaBack()"); }
+            };
+        }
+    }
+
+    private void js(final String code) {
+        web.post(new Runnable() {
+            @Override
+            public void run() { web.evaluateJavascript(code, null); }
+        });
+    }
+
+    private void setBackEnabled(boolean on) {
+        if (Build.VERSION.SDK_INT < 33 || backCallback == null || on == backRegistered) return;
+        OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
+        if (on) d.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, (OnBackInvokedCallback) backCallback);
+        else d.unregisterOnBackInvokedCallback((OnBackInvokedCallback) backCallback);
+        backRegistered = on;
+    }
+
     private class Bridge {
+        /** The page reports whether back has something to close (Android 13+ predictive back). */
+        @JavascriptInterface
+        public void setCanGoBack(final boolean on) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() { setBackEnabled(on); }
+            });
+        }
+
+        /** Light haptic feedback, following the phone's own touch-feedback setting. */
+        @JavascriptInterface
+        public void haptic(final String kind) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    int c = HapticFeedbackConstants.CLOCK_TICK;
+                    if ("confirm".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.CONFIRM : HapticFeedbackConstants.VIRTUAL_KEY;
+                    else if ("reject".equals(kind)) c = Build.VERSION.SDK_INT >= 30 ? HapticFeedbackConstants.REJECT : HapticFeedbackConstants.LONG_PRESS;
+                    web.performHapticFeedback(c);
+                }
+            });
+        }
+
         // ---- Material You: the system's wallpaper-based colours (Android 12 and later).
         // Returns the five tonal palettes, and on Android 14+ the exact colour roles the
         // system itself uses, as JSON. Older versions get null and the app uses its own palette.
@@ -419,6 +539,13 @@ public class MainActivity extends Activity {
                 public void run() {
                     try {
                         Window w = getWindow();
+                        if (Build.VERSION.SDK_INT >= 30) {
+                            // Edge-to-edge: the bars stay see-through; only their icons change colour.
+                            int light = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                                    | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+                            w.getInsetsController().setSystemBarsAppearance(darkNavIcons ? light : 0, light);
+                            return;
+                        }
                         w.addFlags(WindowManager.LayoutParams.FLAG_DRAWS_SYSTEM_BAR_BACKGROUNDS);
                         w.setStatusBarColor(Color.parseColor(status));
                         w.setNavigationBarColor(Color.parseColor(nav));
