@@ -522,8 +522,9 @@ function cycStats(c){
   r.left=r.salary-r.spent; r.total=r.spent+r.payout;
   return r;
 }
-function balances(){const b={};S.accounts.forEach(a=>b[a.id]=+a.opening||0);
-  for(const e of S.entries){if(e.type==='income')b[e.acc]=(b[e.acc]||0)+e.amount;else if(e.type==='expense')b[e.acc]=(b[e.acc]||0)-e.amount;else{b[e.acc]=(b[e.acc]||0)-e.amount;b[e.toAcc]=(b[e.toAcc]||0)+e.amount}}
+// Balances now, or (with before) as they stood at the start of that date.
+function balances(before){const b={};S.accounts.forEach(a=>b[a.id]=+a.opening||0);
+  for(const e of S.entries){if(before&&e.date>=before)continue;if(e.type==='income')b[e.acc]=(b[e.acc]||0)+e.amount;else if(e.type==='expense')b[e.acc]=(b[e.acc]||0)-e.amount;else{b[e.acc]=(b[e.acc]||0)-e.amount;b[e.toAcc]=(b[e.toAcc]||0)+e.amount}}
   return b}
 
 /* ---------- view state ---------- */
@@ -561,12 +562,14 @@ function meterCard(c,st,isCur){
   return `<button class="card" data-act="rlist" data-k="spent"><h2>Spent this month ›</h2><div class="row"><div class="big num grow ${over?'bad':''}">${fmt(st.spent)}</div><div class="sub num">of ${fmt(st.salary)} in</div></div><div class="meter ${over?'over':''}"><i style="width:${pct}%"></i></div><div class="sub leftline" data-act="leftview" data-id="${c.key}">${line} <span class="more">How it adds up ›</span></div>${st.payout?`<div class="kv" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="pay">Paid from payout (not counted)</span><b class="num">${fmt(st.payout)}</b></div>`:''}</button>`}
 function backupNudge(){if(autoInfo().folder||S.entries.length<10)return '';const lb=S.settings.lastBackup;if(lb&&daysBetween(lb,today())<14)return '';
   return has('pickBackupFolder')?`<div class="note p">Your entries exist only on this phone. Choose a folder and Paisa will back up there by itself.<button class="btn sm" data-act="bkfolder" style="display:block;margin-top:8px">Choose backup folder</button></div>`:`<div class="note p">${lb?'Your last backup was '+daysBetween(lb,today())+' days ago.':'You have not saved a backup yet.'} Your entries exist only on this device.<button class="btn sm" data-act="backup" style="display:block;margin-top:8px">Save a backup</button></div>`}
-function cardsCard(){const cs=S.accounts.filter(a=>isCC(a)&&!a.closed);if(!cs.length)return '';
+function cardsCard(pc,pb){const cs=S.accounts.filter(a=>isCC(a)&&!a.closed);if(!cs.length)return '';
+  // a past month shows only what was owed at its end; due dates belong to the current month
+  if(pc)return `<div class="card"><h2>Credit cards at the end of ${esc(pc.label)}</h2>${cs.map(a=>{const ow=Math.max(0,-(pb[a.id]||0)),l=+a.limit||0;return `<button class="ccard" data-act="cardview" data-id="${a.id}"><div class="row">${accBadge(a,true)}<span class="grow"><b>${esc(a.name)}</b><span class="sub">${fmt(Math.max(0,l-ow))} of ${fmt(l)} limit left</span></span><span class="num" style="text-align:right"><b>${fmt(ow)}</b><span class="sub">owed</span></span></div><div class="meter cc"><i style="width:${l?Math.min(100,ow/l*100):0}%"></i></div></button>`}).join('')}</div>`;
   return `<div class="card"><h2>Credit cards</h2>${cs.map(a=>{const k=cardState(a),pct=k.limit?Math.min(100,k.owed/k.limit*100):0,dl=daysBetween(today(),k.due);
     const dueTxt=k.stmt>0?(dl<0?`<b style="color:var(--bad)">${fmt(k.stmt)} overdue since ${nice(k.due)}</b>`:`<b>${fmt(k.stmt)}</b> due ${dl===0?'today':dl===1?'tomorrow':'in '+dl+' days'}, ${nice(k.due)}`):`Nothing due. Next bill ${nice(k.next)}`;
     return `<button class="ccard" data-act="cardview" data-id="${a.id}"><div class="row">${accBadge(a,true)}<span class="grow"><b>${esc(a.name)}</b><span class="sub">${dueTxt}</span></span><span class="num" style="text-align:right"><b>${fmt(k.owed)}</b><span class="sub">owed</span></span></div><div class="meter cc"><i style="width:${pct}%"></i></div><div class="sub">${fmt(Math.max(0,k.left))} of ${fmt(k.limit)} limit left</div></button>`}).join('')}</div>`}
 function renderHome(){
-  const {cs,i,c}=curCycles(),st=cycStats(c),isCur=inCyc(c,today()),b=balances();
+  const {cs,i,c}=curCycles(),st=cycStats(c),isCur=inCyc(c,today());const past=!!(c.end&&c.end<=today()),b=balances(past?c.end:null);
   const open=S.accounts.filter(a=>!a.closed&&!isCC(a));const total=S.accounts.filter(a=>!isCC(a)).reduce((s,a)=>s+(b[a.id]||0),0);
   let h=head('Paisa');
   if(!S.entries.length&&!S.settings.started)h+=`<div class="card"><h2>Welcome</h2><p style="margin:0 0 4px">Bring your history over, or start empty.</p><button class="btn" data-act="import">Import from Hysab Kytab</button><button class="btn ghost" data-act="restore">Restore a Paisa backup</button><button class="btn ghost" data-act="startempty">Start empty</button></div>`;
@@ -574,8 +577,8 @@ function renderHome(){
   h+=backupNudge();
   h+=reviewNudge();
   h+=meterCard(c,st,isCur);
-  h+=`<div class="card"><h2>What you have</h2><div class="big num" style="font-size:24px">${fmt(total)}</div><div class="accts" style="margin-top:12px">${open.map(a=>`<button class="acct" data-act="acctview" data-id="${a.id}">${accBadge(a,true)}<span class="grow"><b>${esc(a.name)}</b><span class="num">${fmt(b[a.id]||0)}</span></span></button>`).join('')||'<span class="sub">No accounts yet. Add one in Settings.</span>'}</div></div>`;
-  h+=cardsCard();
+  h+=`<div class="card"><h2>${past?'What you had at the end of '+esc(c.label):'What you have'}</h2><div class="big num" style="font-size:24px">${fmt(total)}</div><div class="accts" style="margin-top:12px">${open.map(a=>`<button class="acct" data-act="acctview" data-id="${a.id}">${accBadge(a,true)}<span class="grow"><b>${esc(a.name)}</b><span class="num">${fmt(b[a.id]||0)}</span></span></button>`).join('')||'<span class="sub">No accounts yet. Add one in Settings.</span>'}</div></div>`;
+  h+=cardsCard(past?c:null,b);
   const rec=sortE(st.es).slice(0,6);
   h+=`<div class="card"><h2>Recent</h2>${rec.map(e=>entryRow(e,true)).join('')||'<div class="empty">Nothing logged in '+esc(c.label)+' yet.<br>Tap + to add an entry.</div>'}${st.es.length>6?'<button class="btn ghost" data-act="tab" data-id="entries">See all '+st.es.length+'</button>':''}</div>`;
   return h}
@@ -1101,7 +1104,7 @@ function reportList(k,id){const {cs,i,c}=curCycles(),st=cycStats(c);
 function openCatView(k){const {c}=curCycles();const es=sortE(S.entries.filter(e=>e.type==='expense'&&(e.cat||'')===k&&inCyc(c,e.date)));
   openSheet(sheetHd(esc(catName(k))+' · '+esc(c.label))+`<div class="sub">${es.length} entr${es.length===1?'y':'ies'} · ${fmt(es.reduce((s,e)=>s+e.amount,0))}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')}</div>`)}
 function openAcctView(id){const {c}=curCycles();const es=sortE(S.entries.filter(e=>(e.acc===id||e.toAcc===id)&&inCyc(c,e.date)));
-  openSheet(sheetHd(esc(accName(id))+' · '+esc(c.label))+`<div class="sub">Balance now ${fmt(balances()[id]||0)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')||'<div class="empty">No entries this month.</div>'}</div>`)}
+  const past=!!(c.end&&c.end<=today());openSheet(sheetHd(esc(accName(id))+' · '+esc(c.label))+`<div class="sub">${past?'Balance at the end of '+esc(c.label)+' '+fmt(balances(c.end)[id]||0)+' · now '+fmt(balances()[id]||0):'Balance now '+fmt(balances()[id]||0)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')||'<div class="empty">No entries this month.</div>'}</div>`)}
 function confirmSheet(title,msg,act,label){openSheet(sheetHd(title)+`<p style="margin:4px 2px 0">${msg}</p><button class="btn danger" data-act="${act}">${label}</button><button class="btn ghost" data-act="close">Cancel</button>`)}
 
 /* ---------- files ---------- */
