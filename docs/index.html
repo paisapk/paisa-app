@@ -1023,20 +1023,34 @@ function openCardView(id){const a=acc(id);if(!a)return;const k=cardState(a);cons
   if(!keys.length)h+='<div class="empty">No purchases yet. Pick this card as the account when you add an expense.</div>';
   openSheet(h)}
 let CP=null;
-function openCardPay(id){const a=acc(id);const k=cardState(a);CP={id,mode:k.stmt>0?'full':'part',amt:'',date:today()};drawCardPay()}
-function drawCardPay(){const a=acc(CP.id),k=cardState(a);const full=k.stmt>0?k.stmt:Math.round(k.owed);
-  let h=sheetHd('Pay '+esc(a.name));
-  h+=segHtml('cpmode',[['full','Full'],['part','Partial']],CP.mode,'cpmode');
-  h+=CP.mode==='full'?`<div class="amt"><span>Rs</span><b class="num" style="font-size:40px;font-weight:650;letter-spacing:-.03em">${fnum(full)}</b></div><div class="sub" style="margin:0 2px 10px">${k.stmt>0?`The bill of ${nice(k.last)}, due ${nice(k.due)}.`:'Everything owed on the card so far.'}${k.owed>full+0.5?` ${fmt(k.owed-full)} more has been spent since; it goes on the next bill.`:''}</div>`
-    :`<div class="amt"><span>Rs</span><input id="cpa" inputmode="decimal" placeholder="0" value="${esc(CP.amt)}"></div><div class="sub" style="margin:0 2px 10px">Bill ${fmt(k.stmt)}, everything owed ${fmt(k.owed)}. It pays off the oldest purchases first.</div>`;
+function openCardPay(id){const a=acc(id);const k=cardState(a);CP={id,mode:k.stmt>0?'bill':'all',amt:'',bill:'',date:today()};drawCardPay()}
+/* Three ways to pay: the bill (its amount can be raised to what the bank charged), everything owed
+   so far (paying before a bill is made, so no charges), or any other amount. */
+function drawCardPay(){const a=acc(CP.id),k=cardState(a),all=Math.round(k.owed);
+  const modes=k.stmt>0?[['bill','The bill'],['all','Everything'],['part','Other amount']]:[['all','Everything'],['part','Other amount']];
+  if(!modes.some(m=>m[0]===CP.mode))CP.mode=modes[0][0];
+  let h=sheetHd('Pay '+esc(a.name))+segHtml('cpmode',modes,CP.mode,'cpmode');
+  const big=v=>`<div class="amt"><span>Rs</span><b class="num" style="font-size:40px;font-weight:650;letter-spacing:-.03em">${fnum(v)}</b></div>`;
+  if(CP.mode==='bill')h+=`<div class="lbl">Bill amount</div><div class="amt"><span>Rs</span><input id="cpb" inputmode="decimal" value="${esc(CP.bill||String(k.stmt))}"></div><div class="sub" style="margin:0 2px 10px">Your purchases on the bill of ${nice(k.last)} come to ${fmt(k.stmt)}. If the bank’s bill is higher because of charges, type the bank’s amount; the difference is logged as card charges and counts as spending. Due ${nice(k.due)}.${all>k.stmt+0.5?` ${fmt(all-k.stmt)} spent since goes on the next bill.`:''}</div><div class="sub" id="cpx" style="margin:0 2px 10px"></div>`;
+  else if(CP.mode==='all')h+=big(all)+`<div class="sub" style="margin:0 2px 10px">${k.stmt>0?`The bill of ${nice(k.last)} plus everything spent since.`:`Everything spent since the last bill. Paying before the next bill (${nice(k.next)}) means no charges.`}</div>`;
+  else h+=`<div class="amt"><span>Rs</span><input id="cpa" inputmode="decimal" placeholder="0" value="${esc(CP.amt)}"></div><div class="sub" style="margin:0 2px 10px">${k.stmt>0?`Bill ${fmt(k.stmt)}, `:''}everything owed ${fmt(k.owed)}. It pays off the oldest purchases first.</div>`;
   h+=`<div class="row" style="gap:10px"><div class="grow sub">From <b>${esc(accName(a.payAcc))}</b><br>Change it in the card’s settings.</div><input type="date" class="inp" id="cpd" value="${CP.date}" style="flex:0 0 160px"></div>`;
   h+=`<div class="savebar"><button class="btn" data-act="cpsave">Log payment</button></div>`;
-  openSheet(h);if(CP.mode==='part')setTimeout(()=>{const i=$('#cpa');i&&i.focus()},50)}
+  openSheet(h);cpExtra();if(CP.mode==='part')setTimeout(()=>{const i=$('#cpa');i&&i.focus()},50)}
+function cpExtra(){const el=$('#cpx'),b=$('#cpb');if(!el||!b)return;const k=cardState(acc(CP.id)),v=calc(b.value),x=Math.round((v-k.stmt)*100)/100;
+  el.innerHTML=x>0.5?`<b>${fmt(x)}</b> will be logged as card charges.`:x<-0.5?'That’s less than your purchases on this bill. Use Other amount for a part payment.':''}
+function chargesCat(){let c=S.categories.find(x=>x.type==='expense'&&/card charge|bank charge|charges|fee/i.test(x.name));
+  if(!c){c={id:uid(),name:'Card charges',type:'expense',icon:'fee'};S.categories.push(c)}if(c.hidden)delete c.hidden;return c}
 function saveCardPay(){const a=acc(CP.id),k=cardState(a);const d=$('#cpd');if(d&&d.value)CP.date=d.value;
-  const amt=CP.mode==='full'?(k.stmt>0?k.stmt:Math.round(k.owed)):calc($('#cpa').value);
-  if(!(amt>0))return toast('Enter the amount you paid.');if(!acc(a.payAcc))return toast('Set the account the bill is paid from, in the card’s settings.');
-  S.entries.push({id:uid(),type:'transfer',amount:Math.round(amt*100)/100,date:CP.date,acc:a.payAcc,toAcc:a.id,note:'',ts:Date.now(),cardPay:true});
-  save();buzz('confirm');closeSheet();render();toast('Paid '+fmt(amt)+' from '+accName(a.payAcc))}
+  if(!acc(a.payAcc))return toast('Set the account the bill is paid from, in the card’s settings.');
+  let amt,extra=0;
+  if(CP.mode==='bill'){amt=calc($('#cpb').value);if(!(amt>0))return toast('Enter the bill amount.');if(amt<k.stmt-0.5)return toast('That’s less than this bill. Use Other amount for a part payment.');extra=Math.round((amt-k.stmt)*100)/100}
+  else if(CP.mode==='all')amt=Math.round(k.owed);else amt=calc($('#cpa').value);
+  if(!(amt>0))return toast('Enter the amount you paid.');const t=Date.now();
+  // charges go on the card on the bill's date, so they belong to that bill and count as spending
+  if(extra>0.5)S.entries.push({id:uid(),type:'expense',amount:extra,date:k.last,acc:a.id,cat:chargesCat().id,note:'Charges on the bill of '+nice(k.last),ts:t-1});
+  S.entries.push({id:uid(),type:'transfer',amount:Math.round(amt*100)/100,date:CP.date,acc:a.payAcc,toAcc:a.id,note:'',ts:t,cardPay:true});
+  save();buzz('confirm');closeSheet();render();toast('Paid '+fmt(amt)+' from '+accName(a.payAcc)+(extra>0.5?', with '+fmt(extra)+' in charges':''))}
 function openCardPayView(id){const e=S.entries.find(x=>x.id===id);if(!e)return;const a=acc(e.toAcc);const {byPay}=cardAlloc(a);const cov=(byPay[id]||[]).filter(x=>x.amt>0.5);
   const ds=cov.map(x=>x.e.date).filter(Boolean).sort();
   let h=sheetHd('Card bill');
@@ -1163,7 +1177,7 @@ document.addEventListener('click',ev=>{
     case 'acctview':if(isCardId(id))openCardView(id);else openAcctView(id);break;
     case 'cardview':openCardView(id);break;
     case 'cardpay':openCardPay(id);break;
-    case 'cpmode':{const i=$('#cpa');if(i)CP.amt=i.value;const d=$('#cpd');if(d)CP.date=d.value;CP.mode=id;drawCardPay();break}
+    case 'cpmode':{const i=$('#cpa');if(i)CP.amt=i.value;const bb=$('#cpb');if(bb)CP.bill=bb.value;const d=$('#cpd');if(d)CP.date=d.value;CP.mode=id;drawCardPay();break}
     case 'cpsave':saveCardPay();break;
     case 'cpview':openCardPayView(id);break;
     case 'cpdel':{const i=S.entries.findIndex(x=>x.id===id);if(i<0)break;const e=S.entries[i];S.entries.splice(i,1);save();closeSheet();render();toast('Payment deleted');break}
@@ -1231,7 +1245,7 @@ document.addEventListener('click',ev=>{
 document.addEventListener('input',ev=>{const t=ev.target;
   if(t.id==='q'){V.q=t.value;render()}
   else if(t.id==='amt'){F.amount=t.value;showCalc()}
-  else if(t.id==='note'&&F){F.note=t.value}else if(t.id==='am'){const p=$('#amPrev');if(p)p.textContent=t.value.toUpperCase().slice(0,2)||'?'}
+  else if(t.id==='note'&&F){F.note=t.value}else if(t.id==='cpb'){cpExtra()}else if(t.id==='am'){const p=$('#amPrev');if(p)p.textContent=t.value.toUpperCase().slice(0,2)||'?'}
   else if(t.classList.contains('bc'))bcGap(t.dataset.id,t.value);
 });
 document.addEventListener('change',ev=>{const t=ev.target;
