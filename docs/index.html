@@ -1081,8 +1081,8 @@ function openLeftView(key){const c=cycles().find(x=>x.key===key)||curCycles().c,
   const row=(l,v,sign,b)=>`<div class="kv"${b?' style="border-top:1px solid var(--line);padding-top:10px;margin-top:4px"':''}><span>${l}</span><b class="num">${sign||''}${fmt(Math.abs(v))}</b></div>`;
   let h=sheetHd('How it adds up · '+esc(c.label));
   h+=`<div class="card"><h2>This month</h2>${row('Came in',st.salary,'+')}${row('Spent',st.spent,'−')}${row(st.left<0?'Over':'Left',st.left,st.left<0?'−':'',true)}</div>`;
-  h+=`<div class="card"><h2>Your accounts</h2>${row('At the start of the month',start)}${row('Left this month',st.left,st.left<0?'−':'+')}${cardSpent?row('Spent on cards, not out of your accounts yet',cardSpent,'+'):''}${bills?row('Card bills paid this month',bills,'−'):''}${cardIn?row('Income logged on a card',cardIn,'−'):''}${row(cur?'In your accounts now':'In your accounts at month end',now,now<0?'−':'',true)}</div>`;
-  h+=`<div class="sub" style="margin:0 2px">“Left” only counts this month. Your accounts also hold what you started with, and card spending only leaves them when you pay the bill.</div>`;
+  h+=`<div class="card"><h2>Your accounts</h2>${row('At the start of the month',start)}${row('Came in',inn,'+')}${row('Spent from your accounts',bankOut,'−')}${bills?row('Card bills paid',bills,'−'):''}${row(cur?'In your accounts now':'In your accounts at month end',now,now<0?'−':'',true)}</div>`;
+  h+=`<div class="sub" style="margin:0 2px">${cardSpent?`The other ${fmt(cardSpent)} you spent this month was on a card. It comes out of your accounts when you pay the card bill, so it isn’t taken off here yet.`:'“Left” only counts this month. Your accounts also hold what you started the month with.'}</div>`;
   openSheet(h)}
 let CE=null,DONUT=[];
 function donutTap(ev,svgEl){const r=svgEl.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width*200-100,y=(ev.clientY-r.top)/r.height*200-100;const d=Math.hypot(x,y);if(d<50||d>90)return;let ang=Math.atan2(x,-y);if(ang<0)ang+=2*Math.PI;let f=ang/(2*Math.PI),acc=0;for(const g of DONUT){acc+=g.f;if(f<=acc){if(g.k!=='__other')openCatView(g.k);return}}}
