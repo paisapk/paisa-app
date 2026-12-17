@@ -348,6 +348,7 @@ header.top .back svg{width:22px;height:22px}
 .ccard{display:block;width:100%;text-align:left;border:0;background:var(--bg);border-radius:16px;padding:12px;margin-top:8px;color:inherit}
 .ccard .row{gap:10px;align-items:center}.ccard .grow{min-width:0;display:flex;flex-direction:column}.ccard .num{display:flex;flex-direction:column}
 .meter.cc{height:6px;margin:10px 0 6px}.meter.cc i{background:var(--bad)}
+.leftline .more{color:var(--acc);font-weight:600;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -557,7 +558,7 @@ function meterCard(c,st,isCur){
   if(over)line=`<b class="bad">You’ve spent ${fmt(-st.left)} more than came in.</b>`;
   else if(isCur){const dl=Math.max(1,daysBetween(today(),expectedEnd(c)));line=`${fmt(st.left)} left · about <b>${fmt(st.left/dl)}</b> a day for ${dl} day${dl>1?'s':''}`}
   else line=`Finished ${fmt(st.left)} under what came in`;
-  return `<button class="card" data-act="rlist" data-k="spent"><h2>Spent this month ›</h2><div class="row"><div class="big num grow ${over?'bad':''}">${fmt(st.spent)}</div><div class="sub num">of ${fmt(st.salary)} in</div></div><div class="meter ${over?'over':''}"><i style="width:${pct}%"></i></div><div class="sub">${line}</div>${st.payout?`<div class="kv" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="pay">Paid from payout (not counted)</span><b class="num">${fmt(st.payout)}</b></div>`:''}</button>`}
+  return `<button class="card" data-act="rlist" data-k="spent"><h2>Spent this month ›</h2><div class="row"><div class="big num grow ${over?'bad':''}">${fmt(st.spent)}</div><div class="sub num">of ${fmt(st.salary)} in</div></div><div class="meter ${over?'over':''}"><i style="width:${pct}%"></i></div><div class="sub leftline" data-act="leftview" data-id="${c.key}">${line} <span class="more">How it adds up ›</span></div>${st.payout?`<div class="kv" style="margin-top:8px;border-top:1px solid var(--line);padding-top:8px"><span class="pay">Paid from payout (not counted)</span><b class="num">${fmt(st.payout)}</b></div>`:''}</button>`}
 function backupNudge(){if(autoInfo().folder||S.entries.length<10)return '';const lb=S.settings.lastBackup;if(lb&&daysBetween(lb,today())<14)return '';
   return has('pickBackupFolder')?`<div class="note p">Your entries exist only on this phone. Choose a folder and Paisa will back up there by itself.<button class="btn sm" data-act="bkfolder" style="display:block;margin-top:8px">Choose backup folder</button></div>`:`<div class="note p">${lb?'Your last backup was '+daysBetween(lb,today())+' days ago.':'You have not saved a backup yet.'} Your entries exist only on this device.<button class="btn sm" data-act="backup" style="display:block;margin-top:8px">Save a backup</button></div>`}
 function cardsCard(){const cs=S.accounts.filter(a=>isCC(a)&&!a.closed);if(!cs.length)return '';
@@ -1061,6 +1062,25 @@ function openCardPayView(id){const e=S.entries.find(x=>x.id===id);if(!e)return;c
   else h+='<div class="sub">Nothing was owed when this was paid, so it is credit on the card.</div>';
   h+=`<button class="btn danger" data-act="cpdel" data-id="${id}">Delete this payment</button>`;
   openSheet(h)}
+/* How "left" ties to the money in your accounts: what you started the month with, what came in,
+   what went out of the accounts (spending not on a card, and card bills), gives what's there now. */
+function openLeftView(key){const c=cycles().find(x=>x.key===key)||curCycles().c,st=cycStats(c);
+  const end=c.end&&c.end<=today()?c.end:addDays(today(),1);const isBank=id=>{const a=acc(id);return !!a&&!isCC(a)};
+  let start=S.accounts.filter(a=>!isCC(a)).reduce((t,a)=>t+(+a.opening||0),0);let inn=0,bankOut=0,cardSpent=0,bills=0,cardIn=0;
+  for(const e of S.entries){const before=e.date<c.start,inC=e.date>=c.start&&e.date<end;if(!before&&!inC)continue;
+    let d=0;if(e.type==='income'&&isBank(e.acc))d=e.amount;else if(e.type==='expense'&&isBank(e.acc))d=-e.amount;
+    else if(e.type==='transfer'){if(isBank(e.acc))d-=e.amount;if(isBank(e.toAcc))d+=e.amount}
+    if(before){start+=d;continue}
+    if(e.type==='income'){if(isBank(e.acc))inn+=e.amount;else cardIn+=e.amount}
+    else if(e.type==='expense'){if(isBank(e.acc))bankOut+=e.amount;else cardSpent+=e.amount}
+    else if(e.type==='transfer'&&isBank(e.acc)&&!isBank(e.toAcc))bills+=e.amount}
+  const now=start+inn-bankOut-bills,cur=c.end&&c.end<=today()?false:true;
+  const row=(l,v,sign,b)=>`<div class="kv"${b?' style="border-top:1px solid var(--line);padding-top:10px;margin-top:4px"':''}><span>${l}</span><b class="num">${sign||''}${fmt(Math.abs(v))}</b></div>`;
+  let h=sheetHd('How it adds up · '+esc(c.label));
+  h+=`<div class="card"><h2>This month</h2>${row('Came in',st.salary,'+')}${row('Spent',st.spent,'−')}${row(st.left<0?'Over':'Left',st.left,st.left<0?'−':'',true)}</div>`;
+  h+=`<div class="card"><h2>Your accounts</h2>${row('At the start of the month',start)}${row('Left this month',st.left,st.left<0?'−':'+')}${cardSpent?row('Spent on cards, not out of your accounts yet',cardSpent,'+'):''}${bills?row('Card bills paid this month',bills,'−'):''}${cardIn?row('Income logged on a card',cardIn,'−'):''}${row(cur?'In your accounts now':'In your accounts at month end',now,now<0?'−':'',true)}</div>`;
+  h+=`<div class="sub" style="margin:0 2px">“Left” only counts this month. Your accounts also hold what you started with, and card spending only leaves them when you pay the bill.</div>`;
+  openSheet(h)}
 let CE=null,DONUT=[];
 function donutTap(ev,svgEl){const r=svgEl.getBoundingClientRect();const x=(ev.clientX-r.left)/r.width*200-100,y=(ev.clientY-r.top)/r.height*200-100;const d=Math.hypot(x,y);if(d<50||d>90)return;let ang=Math.atan2(x,-y);if(ang<0)ang+=2*Math.PI;let f=ang/(2*Math.PI),acc=0;for(const g of DONUT){acc+=g.f;if(f<=acc){if(g.k!=='__other')openCatView(g.k);return}}}
 function openCat(id,t){const c=id?cat(id):null;CE={id:id||'',type:c?c.type:t,name:c?c.name:'',fixed:c?isFixed(c):false,...(c?catLook(c):{icon:'tag',col:1})};drawCat()}
@@ -1176,6 +1196,7 @@ document.addEventListener('click',ev=>{
     case 'fdel':{const gone=S.entries.find(e=>e.id===F.id);S.entries=S.entries.filter(e=>e.id!==F.id);save();closeSheet();render();toast('Deleted',gone&&{label:'Undo',fn:()=>{S.entries.push(gone);save();render()}});break}
     case 'acctview':if(isCardId(id))openCardView(id);else openAcctView(id);break;
     case 'cardview':openCardView(id);break;
+    case 'leftview':openLeftView(id);break;
     case 'cardpay':openCardPay(id);break;
     case 'cpmode':{const i=$('#cpa');if(i)CP.amt=i.value;const bb=$('#cpb');if(bb)CP.bill=bb.value;const d=$('#cpd');if(d)CP.date=d.value;CP.mode=id;drawCardPay();break}
     case 'cpsave':saveCardPay();break;
