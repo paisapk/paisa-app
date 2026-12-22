@@ -349,6 +349,16 @@ header.top .back svg{width:22px;height:22px}
 .ccard .row{gap:10px;align-items:center}.ccard .grow{min-width:0;display:flex;flex-direction:column}.ccard .num{display:flex;flex-direction:column}
 .meter.cc{height:6px;margin:10px 0 6px}.meter.cc i{background:var(--bad)}
 .leftline .more{color:var(--acc);font-weight:600;white-space:nowrap}
+/* calendar */
+.calf{display:flex;gap:6px;overflow-x:auto;margin:10px -14px 0;padding:2px 14px;scrollbar-width:none}.calf::-webkit-scrollbar{display:none}
+.calf .opt{flex:none;display:inline-flex;align-items:center;gap:6px}.cdot{width:8px;height:8px;border-radius:50%;background:var(--c)}
+.cgrid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-top:14px}
+.cwd{font-size:11px;font-weight:600;color:var(--mute);text-align:center;padding-bottom:2px}
+.cday{aspect-ratio:1/1.05;border:0;border-radius:10px;padding:4px 2px;display:flex;flex-direction:column;justify-content:space-between;align-items:center;color:var(--ink);
+  background:color-mix(in srgb,var(--cc) calc(var(--a)*100%),var(--bg))}
+.cday .cn{font-size:11px;font-weight:600;opacity:.75;white-space:nowrap}.cday .cv{font-size:11.5px;font-weight:700}
+.cday.hot{color:#fff}[data-theme="dark"] .cday.hot.acc{color:var(--on-acc)}
+.cday.now{box-shadow:inset 0 0 0 2px var(--ink)}.cday.fut{opacity:.35}
 </style>
 </head>
 <body>
@@ -675,11 +685,11 @@ const needMore=t=>`<div class="sub">${t}</div>`;
 const stat3=a=>`<div class="stat3">${a.map(x=>`<div><b class="num">${x[0]}</b><span>${x[1]}</span></div>`).join('')}</div>`;
 
 function renderReports(){
-  const tabs=[['month','This month'],['long','Over time'],['tools','Tools']];
+  const tabs=[['month','This month'],['cal','Calendar'],['long','Over time'],['tools','Tools']];
   const t=tabs.some(x=>x[0]===V.rtab)?V.rtab:'month';
   let h=head('Reports',t!=='tools');
   h+=segHtml('rtab',tabs,t,'rtab','rseg');
-  return h+({month:rMonth,long:rLong,tools:rTools})[t]()}
+  return h+({month:rMonth,cal:rCal,long:rLong,tools:rTools})[t]()}
 
 /* ---------- This month: extra cards ---------- */
 function sameDayCard(cs,i,c,st,isCur){
@@ -790,6 +800,26 @@ function bcFix(id){const inp=document.querySelector('.bc[data-id="'+id+'"]');con
   if(g!==0){const type=g<0?'expense':'income';const nm='Untracked';let c=S.categories.find(x=>x.type===type&&x.name.toLowerCase()===nm.toLowerCase());if(!c){c={id:uid(),name:nm,type,icon:'dots',col:8};S.categories.push(c)}
     S.entries.push({id:uid(),type,amount:Math.abs(g),date:today(),note:'Balance check',acc:id,cat:c.id,ts:Date.now()})}
   S.checks[id]={date:today(),gap:g};save();render();toast(g?'Recorded '+fmt(Math.abs(g))+'. '+accName(id)+' now matches.':'Marked as matched.')}
+/* Calendar: each day of the selected month, shaded by what was spent, optionally for one category.
+   A payday month can cross two calendar months, so the grid runs from its first day to its last. */
+function rCal(){const {c}=curCycles(),st=cycStats(c),f=V.calCat||'';
+  const end=c.end?addDays(c.end,-1):(()=>{const e=expectedEnd(c);return e>today()?e:today()})();
+  const exp=st.es.filter(e=>e.type==='expense'&&(!f||e.cat===f));const by={};for(const e of exp)by[e.date]=(by[e.date]||0)+e.amount;
+  const used=[...new Set(st.es.filter(e=>e.type==='expense').map(e=>e.cat).concat(f?[f]:[]))].map(cat).filter(Boolean);
+  const vals=Object.values(by).filter(v=>v>0).sort((a,b)=>a-b),hi=vals.length?vals[Math.floor((vals.length-1)*0.9)]:1;
+  const tot=exp.reduce((t,e)=>t+e.amount,0),days=Math.max(1,daysBetween(c.start,end<today()?end:today())+1);
+  const top=Object.entries(by).sort((a,b)=>b[1]-a[1])[0],none=(()=>{let n=0;for(let d=c.start;d<=end&&d<=today();d=addDays(d,1))if(!by[d])n++;return n})();
+  const col=f?`var(--s${catLook(cat(f)).col})`:'var(--acc)';
+  let h=`<div class="hscroll calf">${[['','All']].concat(used.map(x=>[x.id,x.name])).map(([id,n])=>`<button class="opt ${f===id?'on':''}" data-act="calcat" data-id="${id}" ${id?`style="--c:var(--s${catLook(cat(id)).col})"`:''}>${id?`<i class="cdot"></i>`:''}${esc(n)}</button>`).join('')}</div>`;
+  h+=`<div class="card"><div class="row" style="align-items:flex-end"><div class="grow"><div class="sub">${f?esc(catName(f)):'All spending'}, ${esc(c.label)}</div><div class="big num">${fmt(tot)}</div></div><div class="sub" style="text-align:right">about <b>${fmt(tot/days)}</b> a day</div></div>`;
+  const wd=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];let d=c.start;const first=(pd(d).getDay()+6)%7;
+  let g=wd.map(x=>`<div class="cwd">${x}</div>`).join('')+'<div class="cpad"></div>'.repeat(first);let lastM=-1;
+  for(;d<=end;d=addDays(d,1)){const v=by[d]||0,x=pd(d),fut=d>today(),a=v>0?Math.min(1,0.18+0.82*Math.min(1,v/hi)):0,nm=x.getMonth()!==lastM;lastM=x.getMonth();
+    g+=`<button class="cday ${fut?'fut':''} ${d===today()?'now':''} ${a>0.55?'hot':''} ${f?'':'acc'}" data-act="calday" data-id="${d}" style="--a:${a};--cc:${col}" ${fut?'disabled':''}><span class="cn">${x.getDate()}${nm?' '+MON[x.getMonth()]:''}</span><span class="cv num">${v>0?fshort(v):''}</span></button>`}
+  h+=`<div class="cgrid">${g}</div>`;
+  h+=`<div class="sub" style="margin-top:10px">${top?`Biggest day ${nice(top[0])}, ${fmt(top[1])}. `:''}${none} day${none===1?'':'s'} with nothing spent${f?' on '+esc(catName(f)):''}. Tap a day to see its entries.</div></div>`;
+  return h}
+function fshort(v){return v>=100000?(v/1000).toFixed(0)+'k':v>=1000?(v/1000).toFixed(v>=10000?0:1).replace(/\.0$/,'')+'k':String(Math.round(v))}
 function rTools(){return committeeCards()+balanceCard()}
 
 /* ---------- restore points, automatic backup, reminders ---------- */
@@ -1199,6 +1229,8 @@ document.addEventListener('click',ev=>{
     case 'fdel':{const gone=S.entries.find(e=>e.id===F.id);S.entries=S.entries.filter(e=>e.id!==F.id);save();closeSheet();render();toast('Deleted',gone&&{label:'Undo',fn:()=>{S.entries.push(gone);save();render()}});break}
     case 'acctview':if(isCardId(id))openCardView(id);else openAcctView(id);break;
     case 'cardview':openCardView(id);break;
+    case 'calcat':V.calCat=id||'';render();break;
+    case 'calday':{const f=V.calCat;openList(nice(id)+(f?' · '+esc(catName(f)):''),S.entries.filter(e=>e.date===id&&(!f||e.type==='expense'&&e.cat===f)));break}
     case 'leftview':openLeftView(id);break;
     case 'cardpay':openCardPay(id);break;
     case 'cpmode':{const i=$('#cpa');if(i)CP.amt=i.value;const bb=$('#cpb');if(bb)CP.bill=bb.value;const d=$('#cpd');if(d)CP.date=d.value;CP.mode=id;drawCardPay();break}
@@ -1224,7 +1256,7 @@ document.addEventListener('click',ev=>{
       // Keep the colours where they are: fix any colour this category was only given by its position.
       for(const x of same)if(!x.col)x.col=catLook(x).col;save();drawCat();break}
     case 'rlist':reportList(el.dataset.k,id);break;
-    case 'rtab':{const o=['month','long','tools'],d=o.indexOf(id)-o.indexOf(V.rtab||'month');if(!d)break;V.rtab=id;window.scrollTo(0,0);render(d>0?'next':'prev');break}
+    case 'rtab':{const o=['month','cal','long','tools'],d=o.indexOf(id)-o.indexOf(V.rtab||'month');if(!d)break;V.rtab=id;window.scrollTo(0,0);render(d>0?'next':'prev');break}
     case 'wrap':V.wrap=id;render();break;
     case 'cut':V.cut=id;render();break;
     case 'cmset':openCommittee(id);break;
@@ -1299,7 +1331,7 @@ document.addEventListener('touchstart',ev=>{const t=ev.target;SWP=null;if(ev.tou
 document.addEventListener('touchend',ev=>{const s=SWP;SWP=null;if(!s)return;const c=ev.changedTouches[0],dx=c.clientX-s.x,dy=c.clientY-s.y;
   if(Math.abs(dx)<56||Math.abs(dx)<Math.abs(dy)*1.7||Date.now()-s.at>700)return;const dir=dx<0?1:-1;
   if(V.sheet&&F&&s.el.closest('.sheet')){const t=FTYPES[FTYPES.indexOf(F.type)+dir];if(t&&!(F.edit&&F.type==='card')){switchType(t);buzz('tick')}return}
-  if(!V.sheet&&V.tab==='reports'&&s.el.closest('#app')){const o=['month','long','tools'],k=o.indexOf(V.rtab||'month')+dir;if(o[k]){V.rtab=o[k];window.scrollTo(0,0);render(dir>0?'next':'prev');buzz('tick')}}},{passive:true});
+  if(!V.sheet&&V.tab==='reports'&&s.el.closest('#app')){const o=['month','cal','long','tools'],k=o.indexOf(V.rtab||'month')+dir;if(o[k]){V.rtab=o[k];window.scrollTo(0,0);render(dir>0?'next':'prev');buzz('tick')}}},{passive:true});
 
 /* ---------- Android: predictive back and haptics ---------- */
 function buzz(kind){try{if(window.AndroidBridge&&AndroidBridge.haptic)AndroidBridge.haptic(kind||'tick')}catch(e){}}
