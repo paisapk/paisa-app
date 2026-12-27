@@ -549,14 +549,16 @@ function monthNav(){const {cs,i,c}=curCycles();return `<div class="monthnav"><bu
 function head(title,nav=true){return `<header class="top"><h1>${title}</h1>${nav?monthNav():''}</header>`}
 
 /* ---------- entry row ---------- */
-function entryRow(e,showDate){
+function entryRow(e,showDate,mode){
   let t,s,a,cls='',dot;const rf=e.type==='expense'&&e.amount<0;
   if(e.type==='transfer'&&isCardId(e.toAcc)){t='Card bill';s=accName(e.acc)+' → '+accName(e.toAcc);a='−'+fmt(e.amount);cls='';dot=`<span class="dot" style="--c:var(--s${accLook(acc(e.toAcc)).col})">${gsvg('card')}</span>`}
   else if(e.type==='transfer'){t='Transfer';s=accName(e.acc)+' → '+accName(e.toAcc);a=fmt(e.amount);cls='tr';dot='<span class="dot tr">'+gsvg('swap')+'</span>'}
   else{t=catName(e.cat);s=accName(e.acc);a=(e.type==='expense'&&!rf?'−':'+')+fmt(Math.abs(e.amount));dot=catDot(e.cat);if(e.type==='income'||rf)cls='inc';}
   const big=e.amount>=bigAt()&&e.type!=='transfer';
   const tags=(e.payout?'<span class="tag">'+(e.payAmt!=null&&e.payAmt<e.amount?'payout '+fnum(e.payAmt):'payout')+'</span>':'')+(e.type==='income'&&e.startsMonth?'<span class="tag s">starts month</span>':'')+(rf?'<span class="tag s">refund</span>':'')+(big?'<span class="tag b">large</span>':'')+(e.type==='expense'&&isCardId(e.acc)?'<span class="tag cc">card</span>':'');
-  const sub=[s,e.note,e.odo?fnum(e.odo)+' km':'',showDate?nice(e.date):''].filter(Boolean).map(esc).join(' · ');
+  let sub=[s,e.note,e.odo?fnum(e.odo)+' km':'',showDate?nice(e.date):''].filter(Boolean).map(esc).join(' · ');
+  if(e.type!=='transfer'&&mode==='cat'){const n=(e.note||'').trim();t=n||catName(e.cat);sub=[n?'':'No description',nice(e.date),accName(e.acc)].filter(Boolean).map(esc).join(' · ')}
+  else if(e.type!=='transfer'&&mode==='acc')sub=[e.note,nice(e.date)].filter(Boolean).map(esc).join(' · ');
   return `<button class="entry ${cls} ${big?'lg':''}" data-act="${e.type==='transfer'&&isCardId(e.toAcc)?'cpview':'edit'}" data-id="${e.id}">${dot}<span class="grow" style="flex:1;min-width:0"><div class="t">${esc(t)}${tags}</div><div class="s">${sub}</div></span><span class="a">${a}</span></button>`}
 const sortE=es=>es.slice().sort((a,b)=>a.date<b.date?1:a.date>b.date?-1:(b.ts||0)-(a.ts||0));
 
@@ -1119,8 +1121,8 @@ function donutTap(ev,svgEl){const r=svgEl.getBoundingClientRect();const x=(ev.cl
 function openCat(id,t){const c=id?cat(id):null;CE={id:id||'',type:c?c.type:t,name:c?c.name:'',fixed:c?isFixed(c):false,...(c?catLook(c):{icon:'tag',col:1})};drawCat()}
 function drawCat(){sameSheet=!!$('#cn');const c=CE.id?cat(CE.id):null;const used=c&&S.entries.some(e=>e.cat===CE.id);
   openSheet(sheetHd(c?'Edit category':'Add category')+`<div class="lbl">Name</div><input class="inp" id="cn" value="${esc(CE.name)}" autocomplete="off"><div class="lbl">Colour</div><div class="swatches">${[1,2,3,4,5,6,7,8,9,10,11,12].map(n=>`<button data-act="cecol" data-id="${n}" class="${CE.col==n?'on':''}" style="--c:var(--s${n})" aria-label="Colour ${n}"></button>`).join('')}</div><div class="lbl">Icon</div><div class="icons" style="--c:var(--s${CE.col})">${Object.keys(CI).filter(k=>k!=='swap').map(k=>`<button data-act="ceicon" data-id="${k}" class="${CE.icon===k?'on':''}" aria-label="${k}">${gsvg(k)}</button>`).join('')}</div>${c?`<div class="lbl">Place when adding entries</div><div class="row"><button class="btn ghost sm" data-act="catmove" data-id="${CE.id}" data-d="-1">Move earlier</button><button class="btn ghost sm" data-act="catmove" data-id="${CE.id}" data-d="1">Move later</button><span class="sub grow" style="text-align:right">${S.categories.filter(x=>x.type===c.type).indexOf(c)+1} of ${S.categories.filter(x=>x.type===c.type).length}</span></div>`:''}<button class="btn" data-act="catsave" data-id="${CE.id}" data-t="${CE.type}">Save</button>${c?`<button class="btn ghost" data-act="cathide" data-id="${CE.id}">${c.hidden?'Show when adding entries':'Hide when adding entries'}</button>${used?'<div class="sub" style="margin:6px 2px">It has entries, so it can be hidden but not deleted.</div>':`<button class="btn danger" data-act="catdel" data-id="${CE.id}">Delete category</button>`}`:''}`)}
-function openList(title,es){es=sortE(es);const sp=es.reduce((s,e)=>s+e.amount,0);
-  openSheet(sheetHd(title)+`<div class="sub">${es.length} entr${es.length===1?'y':'ies'} · ${fmt(sp)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')||'<div class="empty">Nothing here.</div>'}</div>`)}
+function openList(title,es,mode){es=sortE(es);const sp=es.reduce((s,e)=>s+e.amount,0);
+  openSheet(sheetHd(title)+`<div class="sub">${es.length} entr${es.length===1?'y':'ies'} · ${fmt(sp)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true,mode)).join('')||'<div class="empty">Nothing here.</div>'}</div>`)}
 function reportList(k,id){const {cs,i,c}=curCycles(),st=cycStats(c);
   if(k==='spent')return openList('Spent · '+esc(c.label),st.exp);
   if(k==='salary')return openList('Income · '+esc(c.label),st.es.filter(e=>e.type==='income'));
@@ -1132,9 +1134,9 @@ function reportList(k,id){const {cs,i,c}=curCycles(),st=cycStats(c);
   if(k==='small')return openList('Under '+fmt(smallAt())+' · '+esc(c.label),st.exp.filter(e=>!e.payout&&e.amount>0&&e.amount<smallAt()));
   if(k==='note')return openNoteSheet(id)}
 function openCatView(k){const {c}=curCycles();const es=sortE(S.entries.filter(e=>e.type==='expense'&&(e.cat||'')===k&&inCyc(c,e.date)));
-  openSheet(sheetHd(esc(catName(k))+' · '+esc(c.label))+`<div class="sub">${es.length} entr${es.length===1?'y':'ies'} · ${fmt(es.reduce((s,e)=>s+e.amount,0))}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')}</div>`)}
+  openSheet(sheetHd(esc(catName(k))+' · '+esc(c.label))+`<div class="sub">${es.length} entr${es.length===1?'y':'ies'} · ${fmt(es.reduce((s,e)=>s+e.amount,0))}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true,'cat')).join('')}</div>`)}
 function openAcctView(id){const {c}=curCycles();const es=sortE(S.entries.filter(e=>(e.acc===id||e.toAcc===id)&&inCyc(c,e.date)));
-  const past=!!(c.end&&c.end<=today());openSheet(sheetHd(esc(accName(id))+' · '+esc(c.label))+`<div class="sub">${past?'Balance at the end of '+esc(c.label)+' '+fmt(balances(c.end)[id]||0)+' · now '+fmt(balances()[id]||0):'Balance now '+fmt(balances()[id]||0)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true)).join('')||'<div class="empty">No entries this month.</div>'}</div>`)}
+  const past=!!(c.end&&c.end<=today());openSheet(sheetHd(esc(accName(id))+' · '+esc(c.label))+`<div class="sub">${past?'Balance at the end of '+esc(c.label)+' '+fmt(balances(c.end)[id]||0)+' · now '+fmt(balances()[id]||0):'Balance now '+fmt(balances()[id]||0)}</div><div class="card" style="padding-top:2px">${es.map(e=>entryRow(e,true,'acc')).join('')||'<div class="empty">No entries this month.</div>'}</div>`)}
 function confirmSheet(title,msg,act,label){openSheet(sheetHd(title)+`<p style="margin:4px 2px 0">${msg}</p><button class="btn danger" data-act="${act}">${label}</button><button class="btn ghost" data-act="close">Cancel</button>`)}
 
 /* ---------- files ---------- */
@@ -1230,7 +1232,7 @@ document.addEventListener('click',ev=>{
     case 'acctview':if(isCardId(id))openCardView(id);else openAcctView(id);break;
     case 'cardview':openCardView(id);break;
     case 'calcat':V.calCat=id||'';render();break;
-    case 'calday':{const f=V.calCat;openList(nice(id)+(f?' · '+esc(catName(f)):''),S.entries.filter(e=>e.date===id&&(!f||e.type==='expense'&&e.cat===f)));break}
+    case 'calday':{const f=V.calCat;openList(nice(id)+(f?' · '+esc(catName(f)):''),S.entries.filter(e=>e.date===id&&(!f||e.type==='expense'&&e.cat===f)),f?'cat':'');break}
     case 'leftview':openLeftView(id);break;
     case 'cardpay':openCardPay(id);break;
     case 'cpmode':{const i=$('#cpa');if(i)CP.amt=i.value;const bb=$('#cpb');if(bb)CP.bill=bb.value;const d=$('#cpd');if(d)CP.date=d.value;CP.mode=id;drawCardPay();break}
